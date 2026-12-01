@@ -3001,47 +3001,65 @@ function ficheFabPDF() {
     doc.text('Verification PROD', MX + 8, y);
     y += 9;
 
-    /* ---- TABLEAU DE DECOUPE : pleine largeur, 2 colonnes, police agrandie ---- */
+    /* ---- DEBITS A PRODUIRE : tableau pleine largeur, 1 colonne (mise en page validee 25/11/2026) ---- */
     if (d.rows.lignes && d.rows.lignes.length) {
+      var nb = d.rows.lignes.length;
+      var compact = nb > 13;                      /* garde-fou : ne jamais deborder sur la 2e page */
+      var hRow = compact ? 4.9 : 5.6;
+      var fsRow = compact ? 9.5 : 10.5;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-      doc.text('TABLEAU DE DECOUPE', MX, y); y += 6.5;
-      var colX = [MX, MX + 96];
-      var headY = y;
-      doc.setFontSize(10.5);
-      for (var c = 0; c < 2; c++) {
-        doc.setFont('helvetica', 'bold');
-        doc.text('DIMENSION', colX[c] + 5, y);
-        doc.text('LONGUEUR', colX[c] + 68, y);
-        doc.text('Q', colX[c] + 88, y);
-      }
-      y += 5.5;
-      doc.setFontSize(9.5);
-      var half = Math.ceil(d.rows.lignes.length / 2);
-      for (var r2 = 0; r2 < half; r2++) {
-        for (var c2 = 0; c2 < 2; c2++) {
-          var idx = r2 + c2 * half;
-          if (idx >= d.rows.lignes.length) continue;
-          var lg = d.rows.lignes[idx];
-          if (lg[0] === '') continue;
-          var cx = colX[c2];
-          doc.setFont('helvetica', 'normal');
-          doc.rect(cx, y - 3.8, 4, 4);            /* case a cocher production */
-          doc.text(fabLabelCourt(lg[0], 36), cx + 5, y);
-          doc.text(String(lg[1]), cx + 68, y);
-          doc.text(String(lg[2]), cx + 88, y);
-        }
-        y += 6.2;
-      }
-      /* separateur vertical entre les 2 colonnes */
+      doc.text('DEBITS A PRODUIRE', MX, y); y += 6.5;
+      var xLg = MX + 132, xQ = W - MX;            /* colonnes alignees a droite */
+      doc.setFontSize(fsRow); doc.setFont('helvetica', 'bold');
+      doc.text('DESIGNATION', MX + 5, y);
+      doc.text('LONGUEUR (mm)', xLg, y, { align: 'right' });
+      doc.text('QTE', xQ, y, { align: 'right' });
       doc.setDrawColor(150); doc.setLineWidth(0.2);
-      doc.line(MX + 94, headY - 4, MX + 94, y - 3);
-      doc.setLineWidth(0.3); doc.setDrawColor(60);
-      y += 2;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
-      for (var vi = 0; vi < d.rows.vitrages.length; vi++) {
-        var vg = d.rows.vitrages[vi];
-        doc.text(vg.label + ' : ' + r1(vg.w) + ' x ' + r1(vg.h) + (vg.remp ? '' : '  (' + d.vitrage + ')') + (vg.traverses ? '  AVEC TRAVERSES' : ''), MX, y);
-        y += 6;
+      doc.line(MX, y + 1.6, W - MX, y + 1.6);
+      doc.setDrawColor(60); doc.setLineWidth(0.3);
+      y += 5.4;
+      doc.setFontSize(fsRow);
+      for (var r2 = 0; r2 < nb; r2++) {
+        var lg = d.rows.lignes[r2];
+        if (lg[0] === '') continue;
+        doc.setFont('helvetica', 'normal');
+        doc.rect(MX, y - 3.2, 3.4, 3.4);                       /* case a cocher production */
+        doc.text(fabLabelCourt(lg[0], 60), MX + 5, y);
+        doc.text(String(lg[1]), xLg, y, { align: 'right' });
+        doc.text(String(lg[2]), xQ, y, { align: 'right' });
+        y += hRow;
+      }
+      y += 2.5;
+
+      /* vitrages : un vrai tableau, plus lisible qu'une ligne de texte */
+      if (d.rows.vitrages && d.rows.vitrages.length) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+        doc.text('VITRAGES', MX, y); y += 6;
+        doc.setFontSize(fsRow); doc.setFont('helvetica', 'bold');
+        doc.text('REPERE', MX + 5, y);
+        doc.text('DIMENSION (mm)', xLg, y, { align: 'right' });
+        doc.text('QTE', xQ, y, { align: 'right' });
+        doc.setDrawColor(150); doc.setLineWidth(0.2);
+        doc.line(MX, y + 1.6, W - MX, y + 1.6);
+        doc.setDrawColor(60); doc.setLineWidth(0.3);
+        y += 5.4;
+        doc.setFontSize(fsRow);
+        for (var vi = 0; vi < d.rows.vitrages.length; vi++) {
+          var vg = d.rows.vitrages[vi];
+          var lib = vg.label + (vg.traverses ? ' (avec traverses)' : '');
+          /* pas de champ qte dans fabRows : un vitrage "vantaux" vaut le nombre de vantaux,
+             un vitrage de fixe est deja une ligne par fixe (1 chacun) */
+          var vq = /vantaux/i.test(vg.label) ? (d.cfg.nv || 1) : (vg.qte || 1);
+          doc.setFont('helvetica', 'normal');
+          doc.text(lib, MX + 5, y);
+          doc.text(r1(vg.w) + ' x ' + r1(vg.h), xLg, y, { align: 'right' });
+          doc.text(String(vq), xQ, y, { align: 'right' });
+          y += hRow;
+        }
+        if (d.vitrage) {
+          doc.setFont('helvetica', 'italic'); doc.setFontSize(9);
+          doc.text('Vitrage : ' + d.vitrage, MX + 5, y); y += 4;
+        }
       }
     } else if (d.cfg.tel) {
       doc.setFont('helvetica', 'italic'); doc.setFontSize(10.5);
